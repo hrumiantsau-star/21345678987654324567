@@ -53,11 +53,19 @@ export const ALERT_COOLDOWN_MS = 5 * 60 * 1000 // 5 minutes
 export const MAX_ALERT_LOG = 20
 export const MAX_SYMBOLS_PER_EXCHANGE = 150
 
+export const REFRESH_INTERVAL_OPTIONS = [
+  { label: "10s", value: 10_000 },
+  { label: "30s", value: 30_000 },
+  { label: "1m", value: 60_000 },
+  { label: "5m", value: 300_000 },
+] as const
+
 export const DEFAULT_FILTER: FilterState = {
   minSpread: 0,
   exchanges: [...EXCHANGES],
   symbolSearch: "",
   requireAllExchanges: false,
+  refreshInterval: 10_000,
 }
 
 export const DEFAULT_ALERT_CONFIG: AlertConfig = {

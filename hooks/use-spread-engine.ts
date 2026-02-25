@@ -1,10 +1,9 @@
 "use client"
 
-import { useEffect, useRef } from "react"
+import { useEffect, useRef, useCallback } from "react"
 import { useSpreadStore } from "@/hooks/use-spread-store"
 import { calculateSpreads } from "@/lib/spread-engine"
 import {
-  SPREAD_CALC_INTERVAL_MS,
   HISTORY_SAMPLE_INTERVAL_MS,
   ALERT_COOLDOWN_MS,
   EXCHANGES,
@@ -12,74 +11,88 @@ import {
 import type { SpreadHistoryPoint, AlertLogEntry } from "@/lib/types"
 
 /**
- * Hook that runs the spread calculation engine every 500ms.
+ * Hook that runs the spread calculation engine at the user-configured refresh interval.
  * Also manages spread history sampling and alert triggering.
  */
 export function useSpreadEngine() {
   const lastHistorySample = useRef(0)
+  const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null)
+  const refreshInterval = useSpreadStore((s) => s.filters.refreshInterval)
+
+  const tick = useCallback(() => {
+    const state = useSpreadStore.getState()
+    const { prices, filters, alertConfig, alertCooldowns } = state
+
+    // Calculate spreads using all enabled exchanges
+    const enabledExchanges = filters.exchanges.length > 0 ? filters.exchanges : [...EXCHANGES]
+    const newSpreads = calculateSpreads(prices, enabledExchanges)
+
+    // Preserve previous spread values for flash detection
+    const prevSpreadsMap = new Map(
+      state.spreads.map((s) => [s.id, s.spreadPct])
+    )
+    for (const spread of newSpreads) {
+      spread.prevSpreadPct = prevSpreadsMap.get(spread.id)
+    }
+
+    state.setSpreads(newSpreads)
+
+    // Sample history every 5 seconds
+    const now = Date.now()
+    if (now - lastHistorySample.current >= HISTORY_SAMPLE_INTERVAL_MS) {
+      lastHistorySample.current = now
+      for (const spread of newSpreads) {
+        if (spread.spreadPct > 0.05) {
+          const point: SpreadHistoryPoint = {
+            time: now,
+            spreadPct: spread.spreadPct,
+            priceA: spread.priceA,
+            priceB: spread.priceB,
+          }
+          state.addHistoryPoint(spread.id, point)
+        }
+      }
+    }
+
+    // Check alerts
+    if (alertConfig.enabled && alertConfig.telegramBotToken && alertConfig.telegramChatId) {
+      for (const spread of newSpreads) {
+        if (spread.spreadPct >= alertConfig.threshold) {
+          const lastAlert = alertCooldowns.get(spread.id) || 0
+          if (now - lastAlert >= ALERT_COOLDOWN_MS) {
+            sendTelegramAlert(alertConfig.telegramBotToken, alertConfig.telegramChatId, spread)
+            state.setAlertCooldown(spread.id, now)
+            const logEntry: AlertLogEntry = {
+              id: `${spread.id}-${now}`,
+              symbol: spread.symbol,
+              exchangeA: spread.exchangeA,
+              exchangeB: spread.exchangeB,
+              spreadPct: spread.spreadPct,
+              timestamp: now,
+            }
+            state.addAlertLog(logEntry)
+          }
+        }
+      }
+    }
+  }, [])
 
   useEffect(() => {
-    const interval = setInterval(() => {
-      const state = useSpreadStore.getState()
-      const { prices, filters, alertConfig, alertCooldowns } = state
+    // Clear existing interval when refreshInterval changes
+    if (intervalRef.current) {
+      clearInterval(intervalRef.current)
+    }
 
-      // Calculate spreads using all enabled exchanges
-      const enabledExchanges = filters.exchanges.length > 0 ? filters.exchanges : [...EXCHANGES]
-      const newSpreads = calculateSpreads(prices, enabledExchanges)
+    // Run once immediately, then at the configured interval
+    tick()
+    intervalRef.current = setInterval(tick, refreshInterval)
 
-      // Preserve previous spread values for flash detection
-      const prevSpreadsMap = new Map(
-        state.spreads.map((s) => [s.id, s.spreadPct])
-      )
-      for (const spread of newSpreads) {
-        spread.prevSpreadPct = prevSpreadsMap.get(spread.id)
+    return () => {
+      if (intervalRef.current) {
+        clearInterval(intervalRef.current)
       }
-
-      state.setSpreads(newSpreads)
-
-      // Sample history every 5 seconds
-      const now = Date.now()
-      if (now - lastHistorySample.current >= HISTORY_SAMPLE_INTERVAL_MS) {
-        lastHistorySample.current = now
-        for (const spread of newSpreads) {
-          if (spread.spreadPct > 0.05) {
-            const point: SpreadHistoryPoint = {
-              time: now,
-              spreadPct: spread.spreadPct,
-              priceA: spread.priceA,
-              priceB: spread.priceB,
-            }
-            state.addHistoryPoint(spread.id, point)
-          }
-        }
-      }
-
-      // Check alerts
-      if (alertConfig.enabled && alertConfig.telegramBotToken && alertConfig.telegramChatId) {
-        for (const spread of newSpreads) {
-          if (spread.spreadPct >= alertConfig.threshold) {
-            const lastAlert = alertCooldowns.get(spread.id) || 0
-            if (now - lastAlert >= ALERT_COOLDOWN_MS) {
-              // Send alert
-              sendTelegramAlert(alertConfig.telegramBotToken, alertConfig.telegramChatId, spread)
-              state.setAlertCooldown(spread.id, now)
-              const logEntry: AlertLogEntry = {
-                id: `${spread.id}-${now}`,
-                symbol: spread.symbol,
-                exchangeA: spread.exchangeA,
-                exchangeB: spread.exchangeB,
-                spreadPct: spread.spreadPct,
-                timestamp: now,
-              }
-              state.addAlertLog(logEntry)
-            }
-          }
-        }
-      }
-    }, SPREAD_CALC_INTERVAL_MS)
-
-    return () => clearInterval(interval)
-  }, [])
+    }
+  }, [refreshInterval, tick])
 }
 
 async function sendTelegramAlert(

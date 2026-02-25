@@ -1,14 +1,14 @@
 "use client"
 
 import { useSpreadStore } from "@/hooks/use-spread-store"
-import { EXCHANGES, EXCHANGE_LABELS } from "@/lib/constants"
+import { EXCHANGES, EXCHANGE_LABELS, REFRESH_INTERVAL_OPTIONS } from "@/lib/constants"
 import { Input } from "@/components/ui/input"
 import { Slider } from "@/components/ui/slider"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Button } from "@/components/ui/button"
 import { Switch } from "@/components/ui/switch"
 import { Label } from "@/components/ui/label"
-import { Search, RotateCcw } from "lucide-react"
+import { Search, RotateCcw, Timer } from "lucide-react"
 import type { Exchange } from "@/lib/types"
 
 export function FilterBar() {
@@ -34,6 +34,7 @@ export function FilterBar() {
       exchanges: [...EXCHANGES],
       symbolSearch: "",
       requireAllExchanges: false,
+      refreshInterval: 10_000,
     })
   }
 
@@ -102,6 +103,29 @@ export function FilterBar() {
         <Label className="text-xs text-scanner-text-muted cursor-pointer whitespace-nowrap">
           All Exchanges
         </Label>
+      </div>
+
+      {/* Refresh interval selector */}
+      <div className="flex items-center gap-1.5">
+        <Timer className="h-3.5 w-3.5 text-scanner-text-muted" />
+        <Label className="text-xs text-scanner-text-muted whitespace-nowrap">
+          Refresh
+        </Label>
+        <div className="flex items-center rounded-md border border-scanner-border overflow-hidden">
+          {REFRESH_INTERVAL_OPTIONS.map((opt) => (
+            <button
+              key={opt.value}
+              onClick={() => setFilter({ refreshInterval: opt.value })}
+              className={`px-2.5 py-1 text-[11px] font-mono transition-colors ${
+                filters.refreshInterval === opt.value
+                  ? "bg-scanner-accent text-scanner-text-primary"
+                  : "bg-scanner-bg text-scanner-text-muted hover:bg-scanner-surface-hover hover:text-scanner-text-primary"
+              }`}
+            >
+              {opt.label}
+            </button>
+          ))}
+        </div>
       </div>
 
       {/* Reset button */}

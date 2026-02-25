@@ -51,6 +51,7 @@ export interface FilterState {
   exchanges: Exchange[]
   symbolSearch: string
   requireAllExchanges: boolean
+  refreshInterval: number // ms
 }
 
 export type SortField = "symbol" | "spreadPct" | "priceA" | "priceB" | "timestamp"
