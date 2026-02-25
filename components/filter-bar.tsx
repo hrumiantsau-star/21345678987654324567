@@ -3,7 +3,6 @@
 import { useSpreadStore } from "@/hooks/use-spread-store"
 import { EXCHANGES, EXCHANGE_LABELS, REFRESH_INTERVAL_OPTIONS } from "@/lib/constants"
 import { Input } from "@/components/ui/input"
-import { Slider } from "@/components/ui/slider"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Button } from "@/components/ui/button"
 import { Switch } from "@/components/ui/switch"
@@ -31,6 +30,9 @@ export function FilterBar() {
   const handleReset = () => {
     setFilter({
       minSpread: 0,
+      maxSpread: null,
+      minListingAgeDays: null,
+      maxListingAgeDays: null,
       exchanges: [...EXCHANGES],
       symbolSearch: "",
       requireAllExchanges: false,
@@ -52,22 +54,70 @@ export function FilterBar() {
         />
       </div>
 
-      {/* Min spread slider */}
+      {/* Spread % filters */}
       <div className="flex items-center gap-2">
         <Label className="text-xs text-scanner-text-muted whitespace-nowrap">
-          Min Spread
+          Spread %
         </Label>
-        <Slider
-          min={0}
-          max={10}
-          step={0.1}
-          value={[filters.minSpread]}
-          onValueChange={([v]) => setFilter({ minSpread: v })}
-          className="w-28"
+        <Input
+          type="number"
+          inputMode="decimal"
+          step="0.1"
+          placeholder="min"
+          value={Number.isFinite(filters.minSpread) ? String(filters.minSpread) : ""}
+          onChange={(e) => {
+            const v = e.target.value
+            setFilter({ minSpread: v === "" ? 0 : Number(v) || 0 })
+          }}
+          className="h-8 w-16 bg-scanner-bg border-scanner-border px-2 text-xs font-mono text-scanner-text-primary"
         />
-        <span className="w-12 text-right text-xs font-mono text-scanner-text-primary">
-          {filters.minSpread.toFixed(1)}%
-        </span>
+        <span className="text-xs text-scanner-text-muted">to</span>
+        <Input
+          type="number"
+          inputMode="decimal"
+          step="0.1"
+          placeholder="max"
+          value={filters.maxSpread ?? ""}
+          onChange={(e) => {
+            const v = e.target.value
+            setFilter({ maxSpread: v === "" ? null : Number(v) || 0 })
+          }}
+          className="h-8 w-16 bg-scanner-bg border-scanner-border px-2 text-xs font-mono text-scanner-text-primary"
+        />
+        <span className="text-xs text-scanner-text-muted">%</span>
+      </div>
+
+      {/* Listing age filters (days) */}
+      <div className="flex items-center gap-2">
+        <Label className="text-xs text-scanner-text-muted whitespace-nowrap">
+          Age (days)
+        </Label>
+        <Input
+          type="number"
+          inputMode="decimal"
+          step="1"
+          placeholder="min"
+          value={filters.minListingAgeDays ?? ""}
+          onChange={(e) => {
+            const v = e.target.value
+            setFilter({ minListingAgeDays: v === "" ? null : Number(v) || 0 })
+          }}
+          className="h-8 w-16 bg-scanner-bg border-scanner-border px-2 text-xs font-mono text-scanner-text-primary"
+        />
+        <span className="text-xs text-scanner-text-muted">to</span>
+        <Input
+          type="number"
+          inputMode="decimal"
+          step="1"
+          placeholder="max"
+          value={filters.maxListingAgeDays ?? ""}
+          onChange={(e) => {
+            const v = e.target.value
+            setFilter({ maxListingAgeDays: v === "" ? null : Number(v) || 0 })
+          }}
+          className="h-8 w-16 bg-scanner-bg border-scanner-border px-2 text-xs font-mono text-scanner-text-primary"
+        />
+        <span className="text-xs text-scanner-text-muted">d</span>
       </div>
 
       {/* Exchange checkboxes */}

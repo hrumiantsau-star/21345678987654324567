@@ -62,6 +62,9 @@ export const REFRESH_INTERVAL_OPTIONS = [
 
 export const DEFAULT_FILTER: FilterState = {
   minSpread: 0,
+  maxSpread: null,
+  minListingAgeDays: null,
+  maxListingAgeDays: null,
   exchanges: [...EXCHANGES],
   symbolSearch: "",
   requireAllExchanges: false,

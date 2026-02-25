@@ -11,12 +11,15 @@ import type {
   FilterState,
   SortState,
   ConnectionStatus,
+  ListingInfo,
 } from "@/lib/types"
 import { DEFAULT_ALERT_CONFIG, DEFAULT_FILTER, MAX_ALERT_LOG, HISTORY_MAX_AGE_MS } from "@/lib/constants"
 
 interface SpreadStoreState {
   // Price data
   prices: Map<string, ExchangePrice>
+  tokenFirstSeen: Map<string, number> // key: `${exchange}:${symbol}` -> first seen timestamp
+  listings: Map<string, number> // key: `${exchange}:${symbol}` -> listedAt timestamp
 
   // Spread data
   spreads: SpreadSnapshot[]
@@ -47,6 +50,8 @@ interface SpreadStoreState {
   addAlertLog: (entry: AlertLogEntry) => void
   setAlertCooldown: (pairId: string, timestamp: number) => void
   getHistory: (pairId: string) => SpreadHistoryPoint[]
+  setListings: (exchange: Exchange, listings: ListingInfo[]) => void
+  getTokenAgeDays: (exchange: Exchange, symbol: string) => number | null
 }
 
 function loadAlertConfig(): AlertConfig {
@@ -69,6 +74,8 @@ function saveAlertConfig(config: AlertConfig) {
 
 export const useSpreadStore = create<SpreadStoreState>((set, get) => ({
   prices: new Map(),
+  tokenFirstSeen: new Map(),
+  listings: new Map(),
   spreads: [],
   spreadHistory: new Map(),
   connectionStatus: {
@@ -88,7 +95,11 @@ export const useSpreadStore = create<SpreadStoreState>((set, get) => ({
     set((state) => {
       const newPrices = new Map(state.prices)
       newPrices.set(key, price)
-      return { prices: newPrices }
+      const newFirstSeen = new Map(state.tokenFirstSeen)
+      if (!newFirstSeen.has(key)) {
+        newFirstSeen.set(key, price.timestamp)
+      }
+      return { prices: newPrices, tokenFirstSeen: newFirstSeen }
     })
   },
 
@@ -152,5 +163,27 @@ export const useSpreadStore = create<SpreadStoreState>((set, get) => ({
 
   getHistory: (pairId) => {
     return get().spreadHistory.get(pairId) || []
+  },
+
+  setListings: (exchange, listings) => {
+    set((state) => {
+      const next = new Map(state.listings)
+      for (const item of listings) {
+        const key = `${exchange}:${item.symbol}`
+        if (!next.has(key) && item.listedAt > 0) {
+          next.set(key, item.listedAt)
+        }
+      }
+      return { listings: next }
+    })
+  },
+
+  getTokenAgeDays: (exchange, symbol) => {
+    const key = `${exchange}:${symbol}`
+    const listedAt = get().listings.get(key)
+    const refTime = listedAt ?? get().tokenFirstSeen.get(key)
+    if (!refTime) return null
+    const ageMs = Date.now() - refTime
+    return ageMs > 0 ? ageMs / (24 * 60 * 60 * 1000) : 0
   },
 }))

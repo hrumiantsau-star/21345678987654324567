@@ -11,6 +11,12 @@ export interface ExchangePrice {
   timestamp: number // ms
 }
 
+export interface ListingInfo {
+  exchange: Exchange
+  symbol: string
+  listedAt: number // ms
+}
+
 export interface SpreadSnapshot {
   id: string // `${symbol}-${exchangeA}-${exchangeB}`
   symbol: string
@@ -48,6 +54,9 @@ export interface AlertLogEntry {
 
 export interface FilterState {
   minSpread: number
+  maxSpread: number | null
+  minListingAgeDays: number | null
+  maxListingAgeDays: number | null
   exchanges: Exchange[]
   symbolSearch: string
   requireAllExchanges: boolean
