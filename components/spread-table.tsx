@@ -5,7 +5,7 @@ import { useSpreadStore } from "@/hooks/use-spread-store"
 import { EXCHANGE_LABELS, STALE_THRESHOLD_MS, getSpreadColorClass } from "@/lib/constants"
 import { cn } from "@/lib/utils"
 import type { SpreadSnapshot, SortField, SortDirection, Exchange } from "@/lib/types"
-import { ArrowUpDown, ArrowUp, ArrowDown, Clock } from "lucide-react"
+import { ArrowUpDown, ArrowUp, ArrowDown, Clock, Copy, Check } from "lucide-react"
 
 function formatPrice(price: number): string {
   if (price >= 1000) return price.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })
@@ -20,6 +20,44 @@ function formatAge(timestamp: number): string {
   if (age < 60000) return `${Math.floor(age / 1000)}s`
   if (age < 3600000) return `${Math.floor(age / 60000)}m`
   return `${Math.floor(age / 3600000)}h`
+}
+
+function getBaseTicker(symbol: string): string {
+  return symbol.replace(/\/(USDT|USD|BUSD|USDC)$/i, "")
+}
+
+function SymbolCell({ symbol }: { symbol: string }) {
+  const [copied, setCopied] = useState(false)
+  const ticker = getBaseTicker(symbol)
+
+  const handleCopy = useCallback(
+    (e: React.MouseEvent) => {
+      e.stopPropagation()
+      navigator.clipboard.writeText(ticker).then(() => {
+        setCopied(true)
+        setTimeout(() => setCopied(false), 1200)
+      })
+    },
+    [ticker]
+  )
+
+  return (
+    <span className="group/sym inline-flex items-center gap-1.5">
+      <span className="font-medium text-scanner-text-primary">{ticker}</span>
+      <button
+        type="button"
+        onClick={handleCopy}
+        className="opacity-0 group-hover/sym:opacity-100 transition-opacity p-0.5 rounded hover:bg-scanner-surface-hover"
+        aria-label={`Copy ${ticker}`}
+      >
+        {copied ? (
+          <Check className="h-3 w-3 text-emerald-400" />
+        ) : (
+          <Copy className="h-3 w-3 text-scanner-text-muted" />
+        )}
+      </button>
+    </span>
+  )
 }
 
 interface ColumnDef {
@@ -210,9 +248,7 @@ export function SpreadTable() {
               >
                 {/* Symbol */}
                 <div className="w-[140px] shrink-0">
-                  <span className="font-medium text-scanner-text-primary">
-                    {spread.symbol}
-                  </span>
+                  <SymbolCell symbol={spread.symbol} />
                 </div>
 
                 {/* Exchange A / Price A */}
